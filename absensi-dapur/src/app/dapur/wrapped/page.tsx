@@ -8,7 +8,7 @@ import { privateRank, summarizeAttendance, type WrappedAttendance } from "@/lib/
 import WrappedStory from "./story";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Djati Wrapped", robots: { index: false, follow: false } };
+export const metadata = { title: "MBG Wrapped", robots: { index: false, follow: false } };
 
 type Member = {
   sppg_id: number;
@@ -31,7 +31,8 @@ export default async function WrappedPage({ searchParams }: { searchParams: Prom
     [session.uid],
   );
   if (!member) redirect("/dapur");
-  const today = localDate(member.tz || "Asia/Jakarta");
+  const tz = member.tz || "Asia/Jakarta";
+  const today = localDate(tz);
   const year = today.slice(0, 4);
   const all = (await searchParams).periode === "semua";
   const from = all ? null : `${year}-01-01`;
@@ -42,6 +43,7 @@ export default async function WrappedPage({ searchParams }: { searchParams: Prom
     query<WrappedAttendance>(
       `SELECT TO_CHAR(COALESCE(a.shift_tanggal, a.tanggal), 'YYYY-MM-DD') AS work_date,
               a.status_masuk,
+              EXTRACT(HOUR FROM a.check_in AT TIME ZONE $5)::int AS arrival_hour,
               CASE WHEN a.check_out >= a.check_in
                    THEN FLOOR(EXTRACT(EPOCH FROM (a.check_out - a.check_in)) / 60)::int
               END AS worked_minutes
@@ -51,7 +53,7 @@ export default async function WrappedPage({ searchParams }: { searchParams: Prom
           AND ($3::date IS NULL OR COALESCE(a.shift_tanggal, a.tanggal) >= $3)
           AND COALESCE(a.shift_tanggal, a.tanggal) <= $4::date
         ORDER BY COALESCE(a.shift_tanggal, a.tanggal), a.check_in, a.id`,
-      [session.uid, member.sppg_id, from, today],
+      [session.uid, member.sppg_id, from, today, tz],
     ),
     rankPeriod ? computeBoard(member.sppg_id, rankPeriod.from, rankPeriod.to) : null,
   ]);
@@ -67,7 +69,7 @@ export default async function WrappedPage({ searchParams }: { searchParams: Prom
           <Link href="/dapur/wrapped?periode=semua" aria-current={all ? "page" : undefined} className={`rounded-full px-4 py-2 ${all ? "bg-emerald-300 text-slate-950" : "text-slate-200"}`}>Semua waktu</Link>
         </nav>
       </div>
-      <WrappedStory key={all ? "semua" : year} period={all ? "Semua waktu" : year} summary={summarizeAttendance(rows)} ranking={ranking} />
+      <WrappedStory key={all ? "semua" : year} period={all ? "Semua waktu" : year} summary={summarizeAttendance(rows, today)} ranking={ranking} />
     </div>
   );
 }

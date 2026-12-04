@@ -29,6 +29,35 @@ test("peringkat pribadi mengecualikan akun tersembunyi dan tanpa absensi", () =>
   expect(privateRank(board, 5)).toBeNull();
 });
 
+test("grafik mengisi bulan kosong dan tidak menyatukan shift pada tanggal sama", () => {
+  const stats = summarizeAttendance([
+    { work_date: "2026-01-26", status_masuk: "Tepat Waktu", worked_minutes: 401, arrival_hour: 23 },
+    { work_date: "2026-01-26", status_masuk: null, worked_minutes: 400, arrival_hour: 0 },
+    { work_date: "2026-03-02", status_masuk: "Terlambat", worked_minutes: null, arrival_hour: 12 },
+  ], "2026-04-01");
+  expect(stats.days).toBe(2);
+  expect(stats.shifts).toBe(3);
+  expect(stats.timeline.map(b => [b.month, b.count])).toEqual([
+    ["2026-01", 2], ["2026-02", 0], ["2026-03", 1], ["2026-04", 0],
+  ]);
+  expect(stats.weekdays).toEqual([3, 0, 0, 0, 0, 0, 0]);
+  expect(stats.arrival.map(b => b.count)).toEqual([1, 0, 1, 1]);
+  expect(stats.averageMinutes).toBe(401);
+  expect(stats.trend).toBeNull();
+});
+
+test("tren memakai dua blok berstatus dengan sampel sama dan tidak tumpang tindih", () => {
+  const rows = Array.from({ length: 13 }, (_, i) => ({
+    work_date: `2026-04-${String(i + 1).padStart(2, "0")}`,
+    status_masuk: i === 6 ? null : i < 6 ? "Terlambat" : "Tepat Waktu",
+    worked_minutes: null,
+  }));
+  const stats = summarizeAttendance(rows);
+  expect(stats.trend).toEqual({ size: 6, early: 0, recent: 100 });
+  expect(stats.streak).toBe(6);
+  expect(stats.longest).toBe(6);
+});
+
 test("halaman tidak mengungkap rangkuman ke pengguna yang belum login", async ({ request }) => {
   const res = await request.get("/dapur/wrapped?periode=semua", { maxRedirects: 0 });
   expect(res.status()).toBe(307);
