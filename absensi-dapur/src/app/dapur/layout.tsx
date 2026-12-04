@@ -35,9 +35,9 @@ export default async function DapurLayout({
 
   return (
     <JenisProvider jenis={jenis}>
-    <div className="mx-auto min-h-dvh max-w-2xl px-4 pb-28 md:pb-12">
+    <div className="dapur-shell mx-auto min-h-dvh max-w-2xl px-4 pb-28 md:pb-12">
       <a href="#konten-utama" className="skip-link">Lewati navigasi</a>
-      <header className="sticky top-0 z-10 -mx-4 mb-6 border-b border-white/5 bg-ink-950/80 px-4 py-3 backdrop-blur">
+      <header className="dapur-chrome sticky top-0 z-10 -mx-4 mb-6 border-b border-white/5 bg-ink-950/80 px-4 py-3 backdrop-blur">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <UnitLogo jenis={jenis} nama={me?.sppg_nama || headerLabel} logoUrl={me?.sppg_logo || ""} size={34} />
@@ -80,11 +80,9 @@ export default async function DapurLayout({
           )}
         </nav>
       </header>
-      <BirthdayGreeting />
-      <InstallAppButton />
-      <PeopleCultureSurvey />
+      <div className="dapur-chrome contents"><BirthdayGreeting /><InstallAppButton /><PeopleCultureSurvey /></div>
       <main id="konten-utama" tabIndex={-1} className="min-w-0">{children}</main>
-      <DapurBottomNav
+      <div className="dapur-chrome contents"><DapurBottomNav
         isDriver={isDriver}
         gudangKeluar={gudangKeluar}
         role={session.role}
@@ -92,7 +90,7 @@ export default async function DapurLayout({
         aksesLaporan={aksesLaporan}
         aksesKeuangan={aksesKeuangan}
         aksesGizi={aksesGizi}
-      />
+      /></div>
     </div>
     </JenisProvider>
   );

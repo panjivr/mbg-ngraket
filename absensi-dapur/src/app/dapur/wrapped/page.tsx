@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { query } from "@/lib/db";
 import { getSession } from "@/lib/session";
@@ -12,6 +11,7 @@ export const metadata = { title: "MBG Wrapped", robots: { index: false, follow: 
 
 type Member = {
   sppg_id: number;
+  sppg_name: string | null;
   tz: string | null;
   leaderboard_hidden: boolean;
   board_from: string | null;
@@ -23,7 +23,7 @@ export default async function WrappedPage({ searchParams }: { searchParams: Prom
   if (!session) redirect("/login");
   // Resolve membership from the database, not a possibly stale tenant claim.
   const [member] = await query<Member>(
-    `SELECT u.sppg_id, s.tz, u.leaderboard_hidden,
+    `SELECT u.sppg_id, s.nama AS sppg_name, s.tz, u.leaderboard_hidden,
             TO_CHAR(s.leaderboard_from, 'YYYY-MM-DD') AS board_from,
             TO_CHAR(s.leaderboard_to, 'YYYY-MM-DD') AS board_to
        FROM users u JOIN sppg s ON s.id = u.sppg_id
@@ -60,16 +60,7 @@ export default async function WrappedPage({ searchParams }: { searchParams: Prom
   const placement = board ? privateRank(board.board, session.uid) : null;
   const ranking = placement && rankPeriod ? { ...placement, ...rankPeriod } : null;
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href="/dapur" className="rounded-lg px-2 py-2 text-sm text-slate-300 hover:text-white focus-visible:outline focus-visible:outline-2">← Dasbor</Link>
-        <nav aria-label="Periode rangkuman" className="flex gap-1 rounded-full border border-white/15 bg-white/5 p-1 text-xs font-bold">
-          <Link href="/dapur/wrapped" aria-current={!all ? "page" : undefined} className={`rounded-full px-4 py-2 ${!all ? "bg-emerald-300 text-slate-950" : "text-slate-200"}`}>{year}</Link>
-          <Link href="/dapur/wrapped?periode=semua" aria-current={all ? "page" : undefined} className={`rounded-full px-4 py-2 ${all ? "bg-emerald-300 text-slate-950" : "text-slate-200"}`}>Semua waktu</Link>
-        </nav>
-      </div>
-      <WrappedStory key={all ? "semua" : year} period={all ? "Semua waktu" : year} summary={summarizeAttendance(rows, today)} ranking={ranking} />
-    </div>
-  );
+  return <WrappedStory key={all ? "semua" : year} period={all ? "Semua waktu" : year}
+    year={year} all={all} sppgName={member.sppg_name || "SPPG"}
+    summary={summarizeAttendance(rows, today)} ranking={ranking} />;
 }

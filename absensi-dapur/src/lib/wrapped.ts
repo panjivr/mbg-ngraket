@@ -65,7 +65,7 @@ export function summarizeAttendance(rows: readonly WrappedAttendance[], through?
     longest, streak, peak, peakMonths: byMonth.filter((m) => m.count === peak).map((m) => m.month),
     rate: percent(onTime, onTime + late), completeRate: percent(complete, ordered.length),
     first: ordered[0]?.work_date ?? null, last: ordered.at(-1)?.work_date ?? null,
-    timeline, weekdays, arrival: buckets.map((label, i) => ({ label, count: arrival[i] })), trend,
+    activeMonths: byMonth.length, timeline, weekdays, arrival: buckets.map((label, i) => ({ label, count: arrival[i] })), trend,
   };
 }
 
