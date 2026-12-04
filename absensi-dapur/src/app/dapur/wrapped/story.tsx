@@ -57,7 +57,7 @@ function CardBody({slide, period, sppgName, position, children}:{slide:Slide;per
         className="h-12 w-12 shrink-0 rounded-xl bg-white p-1.5 object-contain" />
     </div>
     <p className="mt-4 text-sm font-bold">{position} · {slide.eyebrow}</p>
-    <h1 className="mt-1 break-words text-[1.9rem] font-black leading-tight">{slide.title}</h1>
+    <h1 tabIndex={-1} className="mt-1 break-words text-[1.9rem] font-black leading-tight">{slide.title}</h1>
     {slide.value && <><p className="mt-4 break-words text-5xl font-black leading-none tracking-tight tabular-nums">{slide.value}</p><p className="mt-1 text-lg font-bold">{slide.unit}</p></>}
     <div className="mt-4 text-base font-semibold leading-relaxed">{slide.content}</div>
     {children}
@@ -67,6 +67,7 @@ export default function WrappedStory({ period, year, all, sppgName, summary: s, 
   const [active, setActive] = useState(0);
   const [photoConsent, setPhotoConsent] = useState(false);
   const shareSource = useRef<HTMLDivElement>(null);
+  const visibleCard = useRef<HTMLDivElement>(null);
   const isAlbum = active === 15;
   const album = useWrappedAlbum(isAlbum, all);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -146,37 +147,41 @@ export default function WrappedStory({ period, year, all, sppgName, summary: s, 
     { label:"Album foto", eyebrow:"Kenangan dari dapur", title:"Album Absensi", theme:"bg-orange-200",
       content:<>{album.result?.photos.length ? <AlbumGrid photos={album.result.photos} /> :
         <p>{album.result?.error ? "Foto belum bisa dimuat." : album.result ? "Belum ada foto absensi pada periode ini." : "Sedang menyiapkan foto absensi…"}</p>}</> },
-    { label:"Kartu penutup", eyebrow:"Sampai shift berikutnya", title:"Satu shift, satu kontribusi.", value:n.format(s.shifts), unit:"shift yang jadi bagian ceritamu", theme:"bg-emerald-300",
-      content:<p>Seluruh kartu bisa dibagikan sebagai gambar. Foto absensi tidak ikut dibagikan kecuali kamu memilihnya di kartu album.</p> },
+    { label:"Kartu penutup", eyebrow:"Sampai shift berikutnya", title:"Rangkuman selesai!", value:n.format(s.shifts), unit:"shift yang jadi bagian ceritamu", theme:"bg-emerald-300",
+      content:<p>Terima kasih sudah melihat perjalanan absensimu.</p> },
   ];
   const current = slides[active];
-  const choose = (i:number) => {setPhotoConsent(false);setActive(i);};
+  const choose = (i:number) => {
+    if (i === active) return;
+    setPhotoConsent(false);
+    setActive(i);
+    requestAnimationFrame(() => {
+      const heading = visibleCard.current?.querySelector("h1");
+      heading?.focus({preventScroll:true});
+      visibleCard.current?.closest("article")?.scrollIntoView({block:"start"});
+    });
+  };
   const move = (i: number) => choose(Math.max(0, Math.min(slides.length - 1, active + i)));
+  const isLast = active === slides.length - 1;
   const canPrepare = !isAlbum || (!!album.result?.photos.length && photoConsent);
   const face = {slide:current,period,sppgName,position:`Kartu ${active+1} dari ${slides.length}`};
   return (
     <section data-wrapped-focus aria-label="MBG Wrapped"
-      onKeyDown={(e) => { if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.target instanceof HTMLElement && e.target.closest("select"))) return; if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); move(e.key === "ArrowRight" ? 1 : -1); } }}>
+      onKeyDown={(e) => { if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); move(e.key === "ArrowRight" ? 1 : -1); } }}>
       <p className="sr-only" role="status">Kartu {active + 1} dari {slides.length}: {current.label}.</p>
       <article key={active} className={`${styles.chapter} ${current.theme} relative isolate overflow-hidden rounded-[2rem] p-3 text-slate-950 sm:p-5`}
         onTouchStart={(e) => { if(e.touches.length === 1) touch.current = { x:e.touches[0].clientX, y:e.touches[0].clientY }; }}
         onTouchCancel={() => { touch.current = null; }}
         onTouchEnd={(e) => { const start=touch.current; touch.current=null; const t=e.changedTouches[0]; if(!start || !t) return; const dx=t.clientX-start.x,dy=t.clientY-start.y; if(Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)*1.4) move(dx<0 ? 1 : -1); }}>
         {toolbar}
-        <CardBody {...face} />
-        <div className="grid grid-cols-1 gap-2 px-2 pb-2 sm:grid-cols-2">
-          <button type="button" onClick={() => active === slides.length - 1 ? choose(0) : move(1)} className="wrapped-primary">
-            {active === 0 ? "Mulai melihat" : active === slides.length - 1 ? "Lihat dari awal" : "Kartu berikutnya"}
+        <div ref={visibleCard}><CardBody {...face} /></div>
+        {!isLast && <div className="grid grid-cols-1 gap-2 px-2 pb-2 sm:grid-cols-2">
+          <button type="button" onClick={() => move(1)} className="wrapped-primary">
+            {active === 0 ? "Mulai melihat" : "Kartu berikutnya"}
           </button>
           {active > 0 && <button type="button" onClick={()=>move(-1)} className="wrapped-secondary">Kartu sebelumnya</button>}
-        </div>
+        </div>}
         <div className="space-y-2 border-t border-slate-950/25 px-2 pt-3">
-          <label className="block text-base font-bold">
-            Pilih kartu
-            <select value={active} onChange={e=>choose(Number(e.target.value))} className="mt-1 min-h-12 w-full rounded-xl border-2 border-slate-950/55 bg-white px-3 py-2 text-base text-slate-950">
-              {slides.map((slide,i)=><option key={slide.label} value={i}>{i+1}. {slide.label}</option>)}
-            </select>
-          </label>
           {isAlbum && album.result?.error && <button type="button" onClick={album.retry} className="wrapped-secondary w-full">Muat ulang foto</button>}
           {isAlbum && !!album.result?.photos.length && !photoConsent && <div className="rounded-xl border-2 border-slate-950/35 bg-white/55 p-3">
             <p className="mb-2 text-base font-semibold">Kartu ini berisi wajah dan tanggal absensi. Bagikan hanya jika kamu nyaman dan orang lain yang terlihat setuju.</p>
@@ -190,6 +195,13 @@ export default function WrappedStory({ period, year, all, sppgName, summary: s, 
             </div>
             <ShareCard source={shareSource} index={active+1} photo={isAlbum} />
           </>}
+          {isLast && <div className="pt-2">
+            <Link href="/dapur" prefetch={false} className="wrapped-primary w-full flex-col gap-1" style={{minHeight:"4.75rem"}}>
+              <span className="text-2xl font-black tracking-wider">FINISH</span>
+              <span className="text-base font-semibold">Kembali ke dasbor utama</span>
+            </Link>
+            <button type="button" onClick={()=>move(-1)} className="wrapped-secondary mt-2 w-full">Kartu sebelumnya</button>
+          </div>}
         </div>
       </article>
     </section>
