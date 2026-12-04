@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import AbsenPanel from "@/components/AbsenPanel";
 import StaffLeaderboard from "@/components/StaffLeaderboard";
 import PengumumanCard from "@/components/PengumumanCard";
@@ -33,10 +34,10 @@ export default async function DapurPage() {
         <p className="text-[11px] font-black uppercase tracking-[.2em]">Rekap pribadi</p>
         <div className="mt-1 flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-black tracking-tight">Djati Wrapped</h2>
+            <h2 className="text-2xl font-black tracking-tight">MBG Wrapped</h2>
             <p className="mt-1 text-sm font-medium">Lihat perjalanan absensi, rekor tepat waktu, dan posisi peringkatmu.</p>
           </div>
-          <span className="text-2xl font-black" aria-hidden="true">↗</span>
+          <Image src="/bgn-logo.webp" alt="Logo Badan Gizi Nasional" width={52} height={52} className="h-12 w-12 shrink-0 rounded-2xl bg-white p-1.5 object-contain shadow-sm" />
         </div>
       </Link>
       <DapurQuickMenu />
