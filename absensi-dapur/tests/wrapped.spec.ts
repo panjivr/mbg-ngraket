@@ -64,3 +64,9 @@ test("halaman tidak mengungkap rangkuman ke pengguna yang belum login", async ({
   expect(new URL(res.headers().location).pathname).toBe("/login");
   expect(await res.text()).not.toContain("shift tercatat");
 });
+
+test("album tidak mengirim foto ke pengguna tanpa sesi", async ({ request }) => {
+  const result = await request.get("/api/me/wrapped-album?periode=semua&uid=2");
+  expect(result.status()).toBe(401);
+  expect(await result.text()).not.toContain("data:image");
+});

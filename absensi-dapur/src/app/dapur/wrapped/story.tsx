@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import ShareCard from "./share-card";
+import { AlbumGrid, useWrappedAlbum } from "./album";
 import { useRef, useState, type ReactNode } from "react";
 import type { summarizeAttendance } from "@/lib/wrapped";
 import styles from "./story.module.css";
@@ -15,7 +16,7 @@ type Props = {
   summary: ReturnType<typeof summarizeAttendance>;
   ranking: { rank: number; total: number; score: number; from: string; to: string } | null;
 };
-type Slide = { label: string; eyebrow: string; title: string; value?: string; unit?: string; content: ReactNode; theme: string; share?: string };
+type Slide = { label: string; eyebrow: string; title: string; value?: string; unit?: string; content: ReactNode; theme: string };
 const n = new Intl.NumberFormat("id-ID");
 const shortMonth = new Intl.DateTimeFormat("id-ID", { month: "short", timeZone: "UTC" });
 const month = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -26,7 +27,7 @@ const names = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
 function Stat({ title, value }: { title: string; value: ReactNode }) {
   return <div className="min-w-0 rounded-2xl border border-black/20 bg-white/25 px-3 py-3">
-    <span className="block text-xs font-semibold">{title}</span>
+    <span className="block text-sm font-semibold">{title}</span>
     <strong className="mt-1 block break-words text-xl font-black">{value}</strong>
   </div>;
 }
@@ -36,18 +37,46 @@ function Bars({ values }: { values: { key: string; label: string; hint: string; 
   return <ol className="mt-4 flex items-end gap-1.5 sm:gap-2" aria-label="Grafik jumlah shift">
     {values.map(({ key, label, hint, count }) => (
       <li key={key} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${hint}: ${count} shift`} aria-label={`${hint}: ${count} shift`}>
-        <span className="text-[10px] font-black tabular-nums" aria-hidden="true">{count}</span>
+        <span className="text-xs font-black tabular-nums" aria-hidden="true">{count}</span>
         <span aria-hidden="true" className="w-full max-w-9 rounded-t-md bg-slate-950/80" style={{ height: `${Math.max(2, Math.round(count / max * 55))}px`, opacity: count === 0 ? 0.25 : 1 }} />
-        <span className="w-full truncate text-center text-[9px] font-bold sm:text-[10px]" aria-hidden="true">{label}</span>
+        <span className="w-full truncate text-center text-[10px] font-bold sm:text-xs" aria-hidden="true">{label}</span>
       </li>
     ))}
   </ol>;
 }
 
+function CardBody({slide, period, sppgName, position, children}:{slide:Slide;period:string;sppgName:string;position:string;children?:ReactNode}) {
+  return <div className={`relative isolate overflow-hidden rounded-[1.5rem] ${slide.theme} p-4 text-slate-950`}>
+    <div className={`${styles.pattern} pointer-events-none absolute -right-10 -top-20 -z-10 h-60 w-60 rotate-12 rounded-[4rem] border-[20px] border-slate-950/15 text-slate-950/20`} aria-hidden="true" />
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p className="break-words text-base font-black">{sppgName}</p>
+        <p className="mt-1 text-sm font-bold">MBG Wrapped · {period}</p>
+      </div>
+      <Image unoptimized loading="eager" src="/bgn-logo.webp" alt="Logo Badan Gizi Nasional" width={52} height={52}
+        className="h-12 w-12 shrink-0 rounded-xl bg-white p-1.5 object-contain" />
+    </div>
+    <p className="mt-4 text-sm font-bold">{position} · {slide.eyebrow}</p>
+    <h1 className="mt-1 break-words text-[1.9rem] font-black leading-tight">{slide.title}</h1>
+    {slide.value && <><p className="mt-4 break-words text-5xl font-black leading-none tracking-tight tabular-nums">{slide.value}</p><p className="mt-1 text-lg font-bold">{slide.unit}</p></>}
+    <div className="mt-4 text-base font-semibold leading-relaxed">{slide.content}</div>
+    {children}
+  </div>;
+}
 export default function WrappedStory({ period, year, all, sppgName, summary: s, ranking }: Props) {
   const [active, setActive] = useState(0);
+  const [photoConsent, setPhotoConsent] = useState(false);
+  const shareSource = useRef<HTMLDivElement>(null);
+  const isAlbum = active === 15;
+  const album = useWrappedAlbum(isAlbum, all);
   const touch = useRef<{ x: number; y: number } | null>(null);
-  const toolbar = <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold"><Link href="/dapur" className="rounded-full border border-black/25 px-3 py-2">← Dasbor</Link><nav aria-label="Periode rangkuman" className="flex gap-1 rounded-full bg-black/10 p-1"><Link href="/dapur/wrapped" aria-current={!all ? "page" : undefined} className={`rounded-full px-3 py-1.5 ${!all ? "bg-slate-950 text-white" : ""}`}>{year}</Link><Link href="/dapur/wrapped?periode=semua" aria-current={all ? "page" : undefined} className={`rounded-full px-3 py-1.5 ${all ? "bg-slate-950 text-white" : ""}`}>Semua waktu</Link></nav></div>;
+  const toolbar = <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+    <Link href="/dapur" className="wrapped-secondary">Kembali ke Absen</Link>
+    <nav aria-label="Periode rangkuman" className="flex flex-wrap gap-1">
+      <Link href="/dapur/wrapped" aria-current={!all ? "page" : undefined} className={`wrapped-secondary ${!all ? "wrapped-selected" : ""}`}>{year}</Link>
+      <Link href="/dapur/wrapped?periode=semua" aria-current={all ? "page" : undefined} className={`wrapped-secondary ${all ? "wrapped-selected" : ""}`}>Semua waktu</Link>
+    </nav>
+  </div>;
   if (!s.shifts) return (
     <section data-wrapped-focus className="rounded-[2rem] border border-emerald-300/25 bg-emerald-300 p-5 text-slate-950">
       {toolbar}
@@ -73,7 +102,6 @@ export default function WrappedStory({ period, year, all, sppgName, summary: s, 
   const quietLabel = names.filter((_, i) => s.weekdays[i] === peakWeek).join(", ");
   const arrivalLabel = topArrival > 0 ? s.arrival.filter((a) => a.count === topArrival).map(a => a.label).join(", ") : "Belum ada data";
   const activeMonths = s.activeMonths;
-  const lateMonth = [...s.timeline].filter(m => m.late > 0).sort((a,b) => b.late - a.late || b.month.localeCompare(a.month))[0];
   const latest = s.timeline.filter(m=>m.count>0).slice(-3).reverse();
   const slides: Slide[] = [
     { label:"Pembuka", eyebrow:"Volume 01", title:"MBG Wrapped", value:n.format(s.shifts), unit:"shift tercatat",
@@ -81,14 +109,14 @@ export default function WrappedStory({ period, year, all, sppgName, summary: s, 
     { label:"Kehadiran", eyebrow:"Jejakmu", title:"Hari-hari kamu hadir", value:n.format(s.days), unit:"tanggal kerja berbeda",
       theme:"bg-cyan-200", content:<><div className="grid grid-cols-2 gap-2"><Stat title="Total shift" value={s.shifts} /><Stat title="Catatan lengkap" value={`${s.complete}/${s.shifts}`} /></div><p className="mt-3">Shift malam dihitung pada tanggal kerja shift, bukan tanggal pulangnya.</p></> },
     { label:"Ketepatan waktu", eyebrow:"Tepat atau telat", title:"Ritme datangmu", value:s.rate === null ? "—" : `${s.rate}%`, unit:"ketepatan waktu",
-      theme:"bg-violet-300", share:`${s.onTime} tepat waktu, ${s.late} kali terlambat. Hanya dari shift yang punya status.`, content:<><div className="grid grid-cols-2 gap-2"><Stat title="Tepat waktu" value={`${s.onTime} kali`} /><Stat title="Terlambat" value={`${s.late} kali`} /></div><p className="mt-3">Dari {known} shift berstatus{s.unknown ? `; ${s.unknown} belum berstatus dan tidak dihitung dalam persentase` : ""}.</p></> },
+      theme:"bg-violet-300", content:<><div className="grid grid-cols-2 gap-2"><Stat title="Tepat waktu" value={`${s.onTime} kali`} /><Stat title="Terlambat" value={`${s.late} kali`} /></div><p className="mt-3">Dari {known} shift berstatus{s.unknown ? `; ${s.unknown} belum berstatus dan tidak dihitung dalam persentase` : ""}.</p></> },
     { label:"Durasi", eyebrow:"Di balik layanan", title:"Waktu yang tercatat", value:s.complete ? n.format(Math.floor(s.minutes / 60)) : "—", unit:s.complete ? `jam ${s.minutes % 60} menit` : "belum ada durasi valid",
       theme:"bg-amber-200", content:<><div className="grid grid-cols-2 gap-2"><Stat title="Rata-rata per shift lengkap" value={dur(s.averageMinutes)} /><Stat title="Shift tercatat terlama" value={dur(s.complete ? s.longestMinutes : null)} /></div><p className="mt-3">Berdasarkan selisih absen masuk dan pulang. Bukan perhitungan payroll.</p></> },
     { label:"Jam dan hari", eyebrow:"Pola kerja", title:"Kapan paling sering tercatat?",
-      theme:"bg-sky-300", share:`Hari terbanyak: ${quietLabel}. Rentang jam masuk: ${arrivalLabel}.`, content:<><p>Tanggal kerja terbanyak: <strong>{names.filter((_, i) => s.weekdays[i] === peakWeek).join(", ")}</strong>.</p><Bars values={s.weekdays.map((count, i)=>({key:names[i],label:names[i],hint:names[i],count}))}/>
+      theme:"bg-sky-300", content:<><p>Tanggal kerja terbanyak: <strong>{names.filter((_, i) => s.weekdays[i] === peakWeek).join(", ")}</strong>.</p><Bars values={s.weekdays.map((count, i)=>({key:names[i],label:names[i],hint:names[i],count}))}/>
       <p className="mt-4">Rentang jam masuk terbanyak (jam lokal):</p><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">{s.arrival.map((a)=><Stat key={a.label} title={a.label} value={a.count > 0 && a.count === topArrival ? <>{a.count} <span aria-label="terbanyak">✦</span></> : a.count}/>)}</div></> },
     { label:"Perjalanan bulanan", eyebrow:"Dari bulan ke bulan", title:"Bulan paling padat",
-      value:n.format(s.peak), unit:"shift di bulan tersibuk", theme:"bg-pink-300", share:months.slice(0,2).join(" dan "),
+      value:n.format(s.peak), unit:"shift di bulan tersibuk", theme:"bg-pink-300",
       content:<><p>{months.slice(0, 2).join(" & ")}{months.length > 2 ? ` +${months.length - 2} bulan lain` : ""}.</p>
       <Bars values={s.timeline.map((m)=>({key:m.month,label:shortMonth.format(at(m.month+"-01")),hint:month.format(at(m.month+"-01")),count:m.count}))}/><p className="mt-2 text-xs">Grafik hingga 12 bulan terakhir dalam periode ini.</p></> },
     { label:"Rekor dan tren", eyebrow:"Progress pribadi", title:"Lihat kamu berkembang", value:n.format(s.longest), unit:"rekor shift tepat beruntun", theme:"bg-lime-300",
@@ -96,67 +124,72 @@ export default function WrappedStory({ period, year, all, sppgName, summary: s, 
       {s.trend ? <><div className="mt-3 grid grid-cols-2 gap-2"><Stat title={`${s.trend.size} shift berstatus pertama`} value={`${s.trend.early}%`}/><Stat title={`${s.trend.size} shift berstatus terbaru`} value={`${s.trend.recent}%`}/></div>
       <p className="mt-3">{s.trend.recent === s.trend.early ? "Tingkat ketepatan sama." : `${s.trend.recent > s.trend.early ? "Naik" : "Turun"} ${Math.abs(s.trend.recent - s.trend.early)} poin persentase.`}</p></> :
       <p className="mt-3">Tren awal vs terbaru muncul setelah ada 10 shift berstatus.</p>}</> },
-    { label:"Pencapaian", eyebrow:"Lencana pribadi", title:"Yang patut dirayakan", value:String(achievements.length), unit:"lencana pribadi", share:achievements.map(a=>a.label).join(" · "), theme:"bg-orange-200",
+    { label:"Pencapaian", eyebrow:"Lencana pribadi", title:"Yang patut dirayakan", value:String(achievements.length), unit:"lencana pribadi", theme:"bg-orange-200",
       content:achievements.length ? <ul className="grid gap-2 sm:grid-cols-2">{achievements.map(a=><li key={a.label} className="rounded-xl border border-black/20 bg-white/30 p-3"><strong>✦ {a.label}</strong><span className="mt-1 block text-xs">{a.note}</span></li>)}</ul> : <p>Belum ada lencana di periode ini. Target pertama: lima shift tepat waktu beruntun.</p> },
     { label:"Peringkat saya", eyebrow:"Posisi pribadi", title:"Peringkat absensimu", value:ranking ? `#${ranking.rank}` : "—", unit:ranking ? `dari ${ranking.total} peserta` : "belum ditampilkan", theme:"bg-fuchsia-300",
       content:ranking ? <><div className="grid grid-cols-2 gap-2"><Stat title="Skor resmi" value={`${n.format(ranking.score)}/100`} />{rankedTop !== null && <Stat title="Kelompok peringkat" value={`Top ${rankedTop}%`}/>}</div>
       <p className="mt-3">Periode resmi dapur: {day.format(at(ranking.from))} – {day.format(at(ranking.to))}. Tidak berubah saat filter rangkuman diganti.</p></> : <p>Posisi muncul jika admin menerbitkan periode resmi dan akunmu masuk papan peringkat.</p> },
     { label:"Catatan lengkap", eyebrow:"Masuk dan pulang", title:"Sampai selesai", value:`${s.completeRate ?? 0}%`, unit:"shift dengan catatan lengkap", theme:"bg-cyan-200",
-      share:`${s.complete} dari ${s.shifts} shift memiliki catatan masuk dan pulang yang valid.`,
+
       content:<><div className="grid grid-cols-2 gap-2"><Stat title="Lengkap" value={s.complete} /><Stat title="Belum lengkap" value={s.shifts-s.complete} /></div><p className="mt-3">Shift yang masih berlangsung bisa termasuk belum lengkap.</p></> },
     { label:"Jam andalan", eyebrow:"Jam masuk lokal", title:"Rentang jam andalanmu", value:String(topArrival), unit:"shift di rentang teratas", theme:"bg-violet-300",
-      share:arrivalLabel, content:<><p>{arrivalLabel}</p><Bars values={s.arrival.map(a=>({key:a.label,label:a.label,hint:a.label,count:a.count}))}/></> },
+      content:<><p>{arrivalLabel}</p><Bars values={s.arrival.map(a=>({key:a.label,label:a.label,hint:a.label,count:a.count}))}/></> },
     { label:"Jejak kalender", eyebrow:"Dari bulan ke bulan", title:"Bulan dengan kehadiran", value:String(activeMonths), unit:"bulan aktif", theme:"bg-amber-200",
       content:<><p>Satu bulan aktif berarti memiliki sedikitnya satu shift tercatat.</p>{latest.length > 0 && <div className="mt-3 grid gap-2">{latest.map(m=><Stat key={m.month} title={month.format(at(m.month+"-01"))} value={`${m.count} shift · ${m.late} telat`}/>)}</div>}</> },
     { label:"Sorotan telat", eyebrow:"Bahan refleksi", title:"Keterlambatan per bulan", value:String(s.late), unit:"keterlambatan pada periode ini", theme:"bg-pink-300",
-      share:lateMonth ? `Terbanyak pada ${month.format(at(lateMonth.month+"-01"))}: ${lateMonth.late} kali (dalam grafik 12 bulan terakhir).` : undefined,
+
       content:<><Bars values={s.timeline.map(m=>({key:m.month,label:shortMonth.format(at(m.month+"-01")),hint:month.format(at(m.month+"-01")),count:m.late}))}/><p className="mt-3">Grafik hingga 12 bulan terakhir dalam periode ini. Shift tanpa status tidak dianggap terlambat.</p></> },
     { label:"Shift lengkap terlama", eyebrow:"Catatan durasi", title:"Shift terlama tercatat", value:dur(s.complete ? s.longestMinutes : null), unit:"durasi masuk hingga pulang", theme:"bg-lime-300",
       content:<p>Rata-rata shift lengkap: {dur(s.averageMinutes)}. Angka ini bukan perhitungan lembur atau gaji.</p> },
     { label:"Absen pertama dan terakhir", eyebrow:"Rentang perjalanan", title:"Awal dan akhir catatan", value:String(s.days), unit:"tanggal kerja berbeda", theme:"bg-sky-300",
       content:<div className="grid grid-cols-2 gap-2"><Stat title="Pertama tercatat" value={s.first ? day.format(at(s.first)) : "—"}/><Stat title="Terakhir tercatat" value={s.last ? day.format(at(s.last)) : "—"}/></div> },
+    { label:"Album foto", eyebrow:"Kenangan dari dapur", title:"Album Absensi", theme:"bg-orange-200",
+      content:<>{album.result?.photos.length ? <AlbumGrid photos={album.result.photos} /> :
+        <p>{album.result?.error ? "Foto belum bisa dimuat." : album.result ? "Belum ada foto absensi pada periode ini." : "Sedang menyiapkan foto absensi…"}</p>}</> },
     { label:"Kartu penutup", eyebrow:"Sampai shift berikutnya", title:"Satu shift, satu kontribusi.", value:n.format(s.shifts), unit:"shift yang jadi bagian ceritamu", theme:"bg-emerald-300",
-      content:<p>Seluruh kartu bisa dibagikan sebagai gambar. Nama staf dan nama SPPG tidak ikut ke gambar.</p> },
+      content:<p>Seluruh kartu bisa dibagikan sebagai gambar. Foto absensi tidak ikut dibagikan kecuali kamu memilihnya di kartu album.</p> },
   ];
   const current = slides[active];
-  const move = (i: number) => setActive((v) => Math.max(0, Math.min(slides.length - 1, v + i)));
+  const choose = (i:number) => {setPhotoConsent(false);setActive(i);};
+  const move = (i: number) => choose(Math.max(0, Math.min(slides.length - 1, active + i)));
+  const canPrepare = !isAlbum || (!!album.result?.photos.length && photoConsent);
+  const face = {slide:current,period,sppgName,position:`Kartu ${active+1} dari ${slides.length}`};
   return (
     <section data-wrapped-focus aria-label="MBG Wrapped"
-      onKeyDown={(e) => { if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); move(e.key === "ArrowRight" ? 1 : -1); } }}>
-      <p className="sr-only" role="status">Bab {active + 1} dari {slides.length}: {current.label}.</p>
-      <article key={active} className={`${styles.chapter} ${current.theme} relative isolate overflow-hidden rounded-[2rem] p-4 text-slate-950 sm:p-9`}
+      onKeyDown={(e) => { if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.target instanceof HTMLElement && e.target.closest("select"))) return; if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); move(e.key === "ArrowRight" ? 1 : -1); } }}>
+      <p className="sr-only" role="status">Kartu {active + 1} dari {slides.length}: {current.label}.</p>
+      <article key={active} className={`${styles.chapter} ${current.theme} relative isolate overflow-hidden rounded-[2rem] p-3 text-slate-950 sm:p-5`}
         onTouchStart={(e) => { if(e.touches.length === 1) touch.current = { x:e.touches[0].clientX, y:e.touches[0].clientY }; }}
         onTouchCancel={() => { touch.current = null; }}
         onTouchEnd={(e) => { const start=touch.current; touch.current=null; const t=e.changedTouches[0]; if(!start || !t) return; const dx=t.clientX-start.x,dy=t.clientY-start.y; if(Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)*1.4) move(dx<0 ? 1 : -1); }}>
         {toolbar}
-        <div className={`${styles.pattern} pointer-events-none absolute -right-10 -top-20 -z-10 h-64 w-64 rotate-12 rounded-[4rem] border-[20px] border-slate-950/15 text-slate-950/20`} aria-hidden="true" />
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="break-words text-sm font-black">{sppgName}</p>
-            <p className="mt-1 text-[10px] font-black uppercase tracking-wider">{current.eyebrow} · {period}</p>
-          </div>
-          <Image src="/bgn-logo.webp" alt="Logo Badan Gizi Nasional" width={52} height={52}
-            className="h-12 w-12 shrink-0 rounded-2xl bg-white p-1.5 object-contain shadow-sm" />
+        <CardBody {...face} />
+        <div className="grid grid-cols-1 gap-2 px-2 pb-2 sm:grid-cols-2">
+          <button type="button" onClick={() => active === slides.length - 1 ? choose(0) : move(1)} className="wrapped-primary">
+            {active === 0 ? "Mulai melihat" : active === slides.length - 1 ? "Lihat dari awal" : "Kartu berikutnya"}
+          </button>
+          {active > 0 && <button type="button" onClick={()=>move(-1)} className="wrapped-secondary">Kartu sebelumnya</button>}
         </div>
-        <h1 className="mt-4 max-w-lg text-3xl font-black leading-tight sm:text-5xl">{current.title}</h1>
-        {current.value && <><p className="mt-4 break-words text-6xl font-black leading-none tracking-tighter tabular-nums sm:text-7xl">{current.value}</p><p className="mt-1 font-bold sm:text-xl">{current.unit}</p></>}
-        <div className="mt-4 text-sm font-semibold leading-relaxed">{current.content}</div>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-950/20 pt-3">
-          <button type="button" aria-label="Bab sebelumnya" onClick={() => move(-1)} disabled={active === 0}
-            className="min-h-11 min-w-11 rounded-full border border-slate-950/25 text-lg font-black disabled:opacity-30">←</button>
-          <label className="min-w-0 flex-1">
-            <span className="sr-only">Pilih bab</span>
-            <select value={active} onChange={e=>setActive(Number(e.target.value))} className="max-w-full rounded-full border border-slate-950/25 bg-white/40 px-2 py-2 text-xs font-bold">
-              {slides.map((slide,i)=><option key={slide.label} value={i}>{i+1}/{slides.length} · {slide.label}</option>)}
+        <div className="space-y-2 border-t border-slate-950/25 px-2 pt-3">
+          <label className="block text-base font-bold">
+            Pilih kartu
+            <select value={active} onChange={e=>choose(Number(e.target.value))} className="mt-1 min-h-12 w-full rounded-xl border-2 border-slate-950/55 bg-white px-3 py-2 text-base text-slate-950">
+              {slides.map((slide,i)=><option key={slide.label} value={i}>{i+1}. {slide.label}</option>)}
             </select>
           </label>
-          <button type="button" aria-label={active === slides.length - 1 ? "Ulangi cerita" : "Bab berikutnya"}
-            onClick={() => active === slides.length - 1 ? setActive(0) : move(1)} className="min-h-11 min-w-11 rounded-full border border-slate-950/25 text-lg font-black">{active === slides.length - 1 ? "↻" : "→"}</button>
-          <ShareCard title={current.title} value={current.value} unit={current.unit} detail={current.share}
-            period={period} index={active+1} total={slides.length} color={current.theme} />
-        </div>
-        <div className="mt-3 h-1 overflow-hidden rounded-full bg-black/15" aria-hidden="true">
-          <div className="h-full bg-slate-950" style={{width:`${(active+1)/slides.length*100}%`}} />
+          {isAlbum && album.result?.error && <button type="button" onClick={album.retry} className="wrapped-secondary w-full">Muat ulang foto</button>}
+          {isAlbum && !!album.result?.photos.length && !photoConsent && <div className="rounded-xl border-2 border-slate-950/35 bg-white/55 p-3">
+            <p className="mb-2 text-base font-semibold">Kartu ini berisi wajah dan tanggal absensi. Bagikan hanya jika kamu nyaman dan orang lain yang terlihat setuju.</p>
+            <button type="button" onClick={()=>setPhotoConsent(true)} className="wrapped-secondary w-full">Sertakan foto di gambar Story</button>
+          </div>}
+          {canPrepare && <>
+            <div className="fixed left-[-10000px] top-0 w-[360px] overflow-hidden" aria-hidden="true" inert>
+              <div ref={shareSource} data-story-render className={`w-[360px] ${current.theme} rounded-[1.5rem]`}>
+                <CardBody {...face} />
+              </div>
+            </div>
+            <ShareCard source={shareSource} index={active+1} photo={isAlbum} />
+          </>}
         </div>
       </article>
     </section>
