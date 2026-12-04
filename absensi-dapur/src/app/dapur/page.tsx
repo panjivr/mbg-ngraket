@@ -1,3 +1,4 @@
+import Link from "next/link";
 import AbsenPanel from "@/components/AbsenPanel";
 import StaffLeaderboard from "@/components/StaffLeaderboard";
 import PengumumanCard from "@/components/PengumumanCard";
@@ -28,6 +29,16 @@ export default async function DapurPage() {
         jenis={me?.sppg_jenis || "dapur"}
         unitLogo={me?.sppg_logo || ""}
       />
+      <Link href="/dapur/wrapped" prefetch={false} className="group block rounded-3xl bg-emerald-300 p-5 text-slate-950 transition-colors hover:bg-emerald-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300">
+        <p className="text-[11px] font-black uppercase tracking-[.2em]">Rekap pribadi</p>
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-black tracking-tight">Djati Wrapped</h2>
+            <p className="mt-1 text-sm font-medium">Lihat perjalanan absensi, rekor tepat waktu, dan posisi peringkatmu.</p>
+          </div>
+          <span className="text-2xl font-black" aria-hidden="true">↗</span>
+        </div>
+      </Link>
       <DapurQuickMenu />
       <StaffLeaderboard compact />
     </div>
