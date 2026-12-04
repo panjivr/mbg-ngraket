@@ -6,6 +6,7 @@ import PengumumanCard from "@/components/PengumumanCard";
 import BebanHariIni from "@/components/BebanHariIni";
 import PengingatAPD from "@/components/PengingatAPD";
 import DapurQuickMenu from "@/components/DapurQuickMenu";
+import WrappedPrompt from "@/components/WrappedPrompt";
 import DapurHero from "@/components/DapurHero";
 import { getSession } from "@/lib/session";
 import { getUserAccess } from "@/lib/user-access";
@@ -25,6 +26,7 @@ export default async function DapurPage() {
       <PengumumanCard />
       {!perusahaan && <PengingatAPD />}
       {!perusahaan && <BebanHariIni />}
+      {session && <WrappedPrompt key={session.uid} uid={session.uid} />}
       <AbsenPanel
         nama={session?.nama || ""}
         jenis={me?.sppg_jenis || "dapur"}

@@ -10,7 +10,7 @@ types.setTypeParser(types.builtins.DATE, (v) => v);
 // Versi skema. Migrasi (82 statement DDL) dilewati saat versi tersimpan sama,
 // sehingga cold start jauh lebih cepat (cukup 1 SELECT, bukan puluhan round-trip).
 // WAJIB dinaikkan setiap ada perubahan skema (tabel/kolom/index/seed) baru.
-const SCHEMA_VERSION = "2026-10-20b.tte-peran";
+const SCHEMA_VERSION = "2026-12-04.wrapped-prompt";
 
 /**
  * Single shared connection pool. Cached on `globalThis` so it survives
@@ -152,6 +152,13 @@ async function doEnsureSchema(): Promise<void> {
       await client.query<{ v: string }>(`SELECT v FROM app_meta WHERE k = 'schema_version'`)
     ).rows[0]?.v;
     if (verNow === SCHEMA_VERSION) {
+      await client.query("COMMIT");
+      return;
+    }
+
+    if (verNow === "2026-10-20b.tte-peran" && SCHEMA_VERSION === "2026-12-04.wrapped-prompt") {
+      await client.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS wrapped_prompt_seen_at TIMESTAMPTZ");
+      await client.query("UPDATE app_meta SET v = $1 WHERE k = 'schema_version'", [SCHEMA_VERSION]);
       await client.query("COMMIT");
       return;
     }
@@ -628,6 +635,7 @@ async function doEnsureSchema(): Promise<void> {
     await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS akses_gudang_keluar BOOLEAN NOT NULL DEFAULT FALSE`);
     // Peringkat: sembunyikan pegawai berjadwal khusus (keamanan/admin) dari papan.
     await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS leaderboard_hidden BOOLEAN NOT NULL DEFAULT FALSE`);
+    await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS wrapped_prompt_seen_at TIMESTAMPTZ`);
     await client.query(`
       CREATE TABLE IF NOT EXISTS kendaraan (
         id        SERIAL PRIMARY KEY,

@@ -686,3 +686,7 @@ html[data-theme="light"] :focus-visible {
   outline: 2px solid #2450c8;
   outline-offset: 3px;
 }
+
+/* Wrapped is a card-only view; the attendance dashboard keeps its regular chrome. */
+.dapur-shell:has([data-wrapped-focus]) { display: grid; align-items: center; padding-block: 1rem; }
+.dapur-shell:has([data-wrapped-focus]) .dapur-chrome { display: none; }
